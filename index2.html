@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>ProDigy Infotech | Task-02 Stopwatch</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>
+    /* Reset & base */
+    body {
+      margin: 0;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background: #f4f7f9;
+      color: #222;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 30px 20px;
+      min-height: 100vh;
+      box-sizing: border-box;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 30px;
+    }
+
+    header h1 {
+      margin: 0;
+      font-weight: 700;
+      font-size: 2rem;
+      color: #003366;
+    }
+    header p {
+      margin: 4px 0 0;
+      font-weight: 500;
+      color: #555;
+    }
+    
+    /* Circle with Gradient */
+    .circle-gradient {
+      width: 120px;
+      height: 120px;
+      border-radius: 50%;
+      background: radial-gradient(circle at center, #0077ff 0%, #005bb5 70%);
+      margin-bottom: 25px;
+      box-shadow: 0 4px 10px rgba(0, 87, 181, 0.4);
+    }
+
+    /* Half Circle Gradient */
+    .half-circle {
+      width: 120px;
+      height: 60px;
+      border-top-left-radius: 120px;
+      border-top-right-radius: 120px;
+      background: linear-gradient(90deg, #ff7e5f, #feb47b);
+      margin-bottom: 40px;
+      box-shadow: 0 4px 10px rgba(255, 126, 95, 0.5);
+    }
+
+    /* Stopwatch container */
+    .stopwatch {
+      background: #fff;
+      border-radius: 12px;
+      padding: 25px 30px;
+      box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+      width: 320px;
+      max-width: 90vw;
+      text-align: center;
+    }
+
+    .time-display {
+      font-size: 2.8rem;
+      font-weight: 700;
+      letter-spacing: 3px;
+      margin-bottom: 20px;
+      color: #003366;
+      font-family: 'Courier New', Courier, monospace;
+    }
+
+    /* Buttons */
+    .controls {
+      display: flex;
+      justify-content: center;
+      gap: 15px;
+      margin-bottom: 20px;
+    }
+
+    button {
+      background: #0077ff;
+      border: none;
+      color: white;
+      padding: 10px 22px;
+      border-radius: 8px;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color 0.3s ease;
+      box-shadow: 0 3px 6px rgba(0,119,255,0.4);
+      user-select: none;
+    }
+    button:hover:not(:disabled) {
+      background: #005bb5;
+      box-shadow: 0 5px 15px rgba(0,91,181,0.6);
+    }
+    button:disabled {
+      background: #aaa;
+      cursor: default;
+      box-shadow: none;
+    }
+
+    /* Lap times */
+    .laps {
+      max-height: 180px;
+      overflow-y: auto;
+      border-top: 1px solid #eee;
+      padding-top: 10px;
+      font-family: monospace;
+      font-size: 0.9rem;
+      color: #444;
+      text-align: left;
+    }
+
+    .lap-item {
+      padding: 6px 0;
+      border-bottom: 1px solid #eee;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    /* Footer info */
+    footer {
+      margin-top: 40px;
+      font-size: 0.9rem;
+      color: #777;
+      text-align: center;
+      user-select: none;
+    }
+
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>Stopwatch Web Application</h1>
+    <p>Comillas Negras | Task-02 | ProDigy Infotech</p>
+  </header>
+
+  <!-- Circle with gradient -->
+  <div class="circle-gradient" aria-label="Decorative gradient circle"></div>
+
+  <!-- Simple gradient half circle -->
+  <div class="half-circle" aria-label="Decorative gradient half circle"></div>
+
+  <!-- Stopwatch -->
+  <div class="stopwatch" role="region" aria-label="Stopwatch application">
+    <div class="time-display" id="timeDisplay">00:00:00.000</div>
+
+    <div class="controls">
+      <button id="startBtn">Start</button>
+      <button id="pauseBtn" disabled>Pause</button>
+      <button id="resetBtn" disabled>Reset</button>
+      <button id="lapBtn" disabled>Lap</button>
+    </div>
+
+    <div class="laps" id="lapsContainer" aria-live="polite" aria-atomic="true">
+      <!-- Lap times appear here -->
+    </div>
+  </div>
+
+  <footer>
+    ProDigy Infotech &bull; Stopwatch Application &bull; Task-02
+  </footer>
+
+  <script>
+    // Stopwatch logic
+    const timeDisplay = document.getElementById('timeDisplay');
+    const startBtn = document.getElementById('startBtn');
+    const pauseBtn = document.getElementById('pauseBtn');
+    const resetBtn = document.getElementById('resetBtn');
+    const lapBtn = document.getElementById('lapBtn');
+    const lapsContainer = document.getElementById('lapsContainer');
+
+    let startTime = 0;
+    let elapsedTime = 0;
+    let timerInterval;
+    let running = false;
+    let lapCount = 0;
+
+    function formatTime(time) {
+      const ms = time % 1000;
+      const totalSeconds = Math.floor(time / 1000);
+      const seconds = totalSeconds % 60;
+      const minutes = Math.floor(totalSeconds / 60);
+      const hours = Math.floor(minutes / 60);
+
+      return (
+        String(hours).padStart(2, '0') + ':' +
+        String(minutes % 60).padStart(2, '0') + ':' +
+        String(seconds).padStart(2, '0') + '.' +
+        String(ms).padStart(3, '0')
+      );
+    }
+
+    function updateDisplay() {
+      const currentTime = Date.now();
+      elapsedTime = currentTime - startTime;
+      timeDisplay.textContent = formatTime(elapsedTime);
+    }
+
+    startBtn.addEventListener('click', () => {
+      if (!running) {
+        startTime = Date.now() - elapsedTime;
+        timerInterval = setInterval(updateDisplay, 10);
+        running = true;
+
+        startBtn.disabled = true;
+        pauseBtn.disabled = false;
+        resetBtn.disabled = false;
+        lapBtn.disabled = false;
+      }
+    });
+
+    pauseBtn.addEventListener('click', () => {
+      if (running) {
+        clearInterval(timerInterval);
+        running = false;
+
+        startBtn.disabled = false;
+        pauseBtn.disabled = true;
+      }
+    });
+
+    resetBtn.addEventListener('click', () => {
+      clearInterval(timerInterval);
+      running = false;
+      elapsedTime = 0;
+      timeDisplay.textContent = '00:00:00.000';
+      lapCount = 0;
+      lapsContainer.innerHTML = '';
+
+      startBtn.disabled = false;
+      pauseBtn.disabled = true;
+      resetBtn.disabled = true;
+      lapBtn.disabled = true;
+    });
+
+    lapBtn.addEventListener('click', () => {
+      if (running) {
+        lapCount++;
+        const lapTime = formatTime(elapsedTime);
+        const lapItem = document.createElement('div');
+        lapItem.classList.add('lap-item');
+        lapItem.textContent = `Lap ${lapCount}`;
+        const lapTimeSpan = document.createElement('span');
+        lapTimeSpan.textContent = lapTime;
+        lapItem.appendChild(lapTimeSpan);
+        lapsContainer.prepend(lapItem);
+      }
+    });
+  </script>
+</body>
+</html>
